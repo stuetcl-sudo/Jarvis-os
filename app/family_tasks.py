@@ -3,7 +3,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable
 
 import httpx
@@ -194,8 +194,11 @@ def _due_sort_value(item):
     if not due:
         return (1, "", item["summary"].casefold())
     try:
-        normalized = datetime.fromisoformat(due.replace("Z", "+00:00")).isoformat()
-    except ValueError:
+        parsed = datetime.fromisoformat(due.replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(timezone.utc)
+        normalized = parsed.isoformat()
+    except (ValueError, OverflowError):
         normalized = due
     return (0, normalized, item["summary"].casefold())
 
