@@ -172,7 +172,10 @@ def _utc_iso(value=None, use_now=False):
             current = datetime(parsed_date.year, parsed_date.month, parsed_date.day, tzinfo=timezone.utc)
     if current.tzinfo is None:
         current = current.replace(tzinfo=timezone.utc)
-    return current.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    try:
+        return current.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    except OverflowError:
+        return None
 
 
 def _forecast_container(payload, entity_id):

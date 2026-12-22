@@ -465,7 +465,26 @@ def test_weather_card_and_frontend_are_role_aware_and_read_only():
                 assert client.get("/admin").status_code == 403
 
 
+def test_utc_overflow_preserves_valid_weather_fields():
+    low = "0001-01-01T00:00:00+01:00"
+    high = "9999-12-31T23:59:59-01:00"
+    snapshot = normalize_weather(
+        {"state": "sunny", "last_updated": low, "attributes": {"temperature": 14}},
+        {"forecast": [{"datetime": high, "temperature": 16},
+                      {"datetime": "2026-01-01T01:00:00+02:00"}]},
+        "weather.home",
+    )
+    assert snapshot["updated_at"] is None
+    assert snapshot["temperature"] == 14
+    assert snapshot["forecast"][0]["datetime"] is None
+    assert snapshot["forecast"][0]["temperature_high"] == 16
+    assert snapshot["forecast"][1]["datetime"] == "2025-12-31T23:00:00Z"
+    for value in ("0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z"):
+        assert weather_module._utc_iso(value) == value
+
+
 if __name__ == "__main__":
+    test_utc_overflow_preserves_valid_weather_fields()
     for test in [
         test_absent_and_invalid_configuration_are_safe,
         test_client_uses_fixed_read_only_weather_flow,
