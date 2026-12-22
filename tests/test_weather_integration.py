@@ -305,6 +305,22 @@ def test_normalization_exposes_only_approved_safe_fields():
     assert missing["forecast"][0]["temperature_high"] is None
 
 
+def test_numeric_overflow_is_local_to_invalid_weather_fields():
+    oversized = 10**400
+    snapshot = normalize_weather(
+        {"state": "sunny", "attributes": {"temperature": oversized, "humidity": 61}},
+        {"forecast": [{"temperature": 18, "templow": -oversized, "precipitation_probability": 42}]},
+        "weather.home",
+    )
+    assert snapshot["status"] == "ok"
+    assert snapshot["temperature"] is None
+    assert snapshot["humidity"] == 61
+    day = snapshot["forecast"][0]
+    assert day["temperature_low"] is None
+    assert day["temperature_high"] == 18
+    assert day["precipitation_probability"] == 42
+
+
 def test_cache_refresh_stale_and_expiry():
     clock = [100.0]
     calls = [0]
@@ -471,6 +487,7 @@ if __name__ == "__main__":
         test_client_uses_fixed_read_only_weather_flow,
         test_client_handles_transport_status_and_json_failures_safely,
         test_normalization_exposes_only_approved_safe_fields,
+        test_numeric_overflow_is_local_to_invalid_weather_fields,
         test_cache_refresh_stale_and_expiry,
         test_concurrent_requests_share_one_refresh,
         test_public_api_is_safe_and_has_no_selector,
